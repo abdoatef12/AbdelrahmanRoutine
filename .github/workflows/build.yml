@@ -39,7 +39,32 @@ jobs:
 
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle --no-daemon assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          gradle --no-daemon assembleDebug --console=plain 2>&1 | tee build.log
+
+      - name: Show errors in summary
+        if: failure()
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          {
+            echo '## Build errors'
+            echo '### Kotlin / compile errors'
+            echo '```'
+            grep -E '^e: ' build.log | head -60 || true
+            echo '```'
+            echo '### What went wrong'
+            echo '```'
+            grep -E -A8 'What went wrong' build.log | head -40 || true
+            echo '```'
+          } >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload full log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ${{ env.PROJECT_DIR }}/build.log
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
